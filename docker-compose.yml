@@ -1,0 +1,30 @@
+# Runs the shop without Kubernetes, to test phase 1.
+# Only the frontend can be reached from your computer.
+name: kubeshop
+
+services:
+  frontend:
+    image: kubeshop-frontend:dev
+    build: { context: services, dockerfile: frontend/Dockerfile }
+    ports: ["127.0.0.1:8080:8000"]
+    environment:
+      CATALOG_URL: http://catalog:8000
+      ORDERS_URL: http://orders:8000
+    mem_limit: 128m
+
+  catalog:
+    image: kubeshop-catalog:dev
+    build: { context: services, dockerfile: catalog/Dockerfile }
+    mem_limit: 128m
+
+  orders:
+    image: kubeshop-orders:dev
+    build: { context: services, dockerfile: orders/Dockerfile }
+    environment:
+      PAYMENT_URL: http://payment:8000
+    mem_limit: 128m
+
+  payment:
+    image: kubeshop-payment:dev
+    build: { context: services, dockerfile: payment/Dockerfile }
+    mem_limit: 128m

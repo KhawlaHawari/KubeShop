@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KubeShop</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; color: #1f2933; }
+    li { display: flex; align-items: center; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid #d9e2ec; }
+    ul { padding: 0; }
+    .name { flex: 1; }
+    button { padding: .5rem 1rem; border: 0; border-radius: .3rem; background: #1d5fbf; color: white; cursor: pointer; }
+    button:disabled { background: #7b8794; }
+    #message { min-height: 1.5rem; }
+  </style>
+</head>
+<body>
+  <h1>KubeShop</h1>
+  <p id="message" role="status">Loading products...</p>
+  <ul id="products"></ul>
+
+  <script>
+    const message = document.getElementById("message");
+    const price = cents => (cents / 100).toFixed(2) + " €";
+
+    async function buy(product, button) {
+      button.disabled = true;
+      message.textContent = "Ordering " + product.name + "...";
+      try {
+        const response = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ product_id: product.id, quantity: 1 }),
+        });
+        const answer = await response.json();
+        message.textContent = response.ok
+          ? "Order paid: " + product.name + ", " + price(answer.total_cents)
+          : "Order failed: " + answer.detail;
+      } catch {
+        message.textContent = "Order failed: the shop did not answer.";
+      }
+      button.disabled = false;
+    }
+
+    async function showProducts() {
+      try {
+        const response = await fetch("/api/products");
+        if (!response.ok) throw new Error();
+        for (const product of await response.json()) {
+          const row = document.createElement("li");
+          const name = document.createElement("span");
+          name.className = "name";
+          name.textContent = product.name;
+          const cost = document.createElement("span");
+          cost.textContent = price(product.price_cents);
+          const button = document.createElement("button");
+          button.textContent = "Buy";
+          button.setAttribute("aria-label", "Buy " + product.name);
+          button.onclick = () => buy(product, button);
+          row.append(name, cost, button);
+          document.getElementById("products").append(row);
+        }
+        message.textContent = "";
+      } catch {
+        message.textContent = "The products could not be loaded.";
+      }
+    }
+    showProducts();
+  </script>
+</body>
+</html>

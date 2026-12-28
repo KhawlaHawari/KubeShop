@@ -4,11 +4,11 @@ KubeShop is a small online shop running on a local Kubernetes cluster, with an A
 
 This is a final-year engineering project (PFE).
 
-> **Project status: design stage.** No code has been written yet. This README describes the intended design. Sections marked *Planned* cannot be followed yet, and will be replaced with tested instructions as each phase is finished.
+> **Project status: phase 1 of 8 is finished.** The shop works in Docker containers. Kubernetes, monitoring and the AI parts do not exist yet: they are marked *Planned*, and will be replaced with tested instructions as each phase is finished.
 
 | Phase | Content | Status |
 |---|---|---|
-| 1 | Shop: four Python services | Not started |
+| 1 | Shop: four Python services | Done: [explanation](docs/phase-1.md) |
 | 2 | Deployment on Kubernetes | Not started |
 | 3 | Monitoring and threshold alerts | Not started |
 | 4 | Failure injection | Not started |
@@ -30,7 +30,7 @@ The engineer always makes the final decision. The agent suggests a fix but never
 
 ## 2. Architecture
 
-*Planned.*
+The shop and the load generator exist today. The rest of the diagram is planned.
 
 ```mermaid
 flowchart TB
@@ -75,6 +75,8 @@ These calls form the **service dependency graph**, which is later used to group 
 |---|---|---|
 | Python 3.12, FastAPI | The four services | Short, readable code, and the same language as the machine learning part |
 | Docker | Packaging the services | Standard way to build images for Kubernetes |
+| Docker Compose | Running the shop before Kubernetes is added | Starts the four containers with one command |
+| pytest | Automatic tests | Simple and widely used in Python |
 | kind | Local Kubernetes cluster | Runs Kubernetes inside Docker, is free, and is easy to delete and recreate |
 | Prometheus | Collecting metrics | Widely used with Kubernetes, with a query language suited to alerts |
 | Grafana | Dashboard | Works directly with Prometheus |
@@ -88,24 +90,20 @@ Kubernetes files are plain YAML, without Helm, so that every line can be read an
 
 ## 4. Folder structure
 
-Today the repository contains only this file. The planned structure is:
-
 ```text
 KubeShop/
 ├── README.md
-├── .env.example      # Names of the settings, without real keys
-├── services/         # frontend, catalog, orders, payment
-├── load/             # Load generator
-├── k8s/              # Kubernetes and monitoring YAML files
-├── scripts/          # setup.sh, cleanup.sh, chaos.sh
-├── detection/        # Dataset export, Isolation Forest, comparison
-├── grouping/         # Alert grouping
-├── agent/            # LangGraph agent, MCP tools, RAG
-├── validation/       # Web page for the engineer
-├── data/             # Datasets, chaos runs, incident history
-├── results/          # Measured results and charts
-└── docs/             # One explanation file per phase
+├── docker-compose.yml    # Runs the shop without Kubernetes
+├── requirements-dev.txt  # Python libraries for tests and load
+├── pytest.ini            # Test settings
+├── services/             # frontend, catalog, orders, payment
+│   └── common.py         # Code shared by the four services
+├── load/                 # Load generator
+├── tests/                # Automatic tests
+└── docs/                 # One explanation file per phase
 ```
+
+*Planned folders:* `k8s/` (Kubernetes files), `scripts/` (setup, cleanup, failures), `detection/`, `grouping/`, `agent/`, `validation/`, `data/` and `results/`.
 
 ## 5. Requirements and installation
 
@@ -115,7 +113,7 @@ KubeShop/
 |---|---|
 | RAM | Developed on a 16 GB computer. The minimum has not been measured. |
 | Disk | Several GB for Docker images and Python libraries. The exact size has not been measured. |
-| Software | Docker, kind, kubectl, Python 3.12, git |
+| Software | Docker, Python 3.12, git. From phase 2: kind and kubectl |
 | LLM access | An API key or a local model, needed only for the AI agent |
 
 ### Windows with WSL 2
@@ -152,9 +150,25 @@ Docker Desktop runs its Linux containers through WSL 2, a Linux system built int
 
    Each command should print its information without an error.
 
-The project's `.sh` scripts are intended to run in **Git Bash**, which is installed with git.
+5. Choose a disk with enough free space (here `D:`), then download the project and install its Python libraries:
 
-These package names were checked in winget, but the full installation has not yet been tested on a clean computer.
+   ```powershell
+   cd D:\
+   git clone https://github.com/KhawlaHawari/KubeShop.git
+   cd KubeShop
+   py -3.12 -m venv .venv
+   .\.venv\Scripts\python -m pip install -r requirements-dev.txt
+   ```
+
+6. Check that the tests pass:
+
+   ```powershell
+   .\.venv\Scripts\python -m pytest
+   ```
+
+Docker Desktop stores its images on `C:` by default, wherever the project is. To change this, use **Settings > Resources > Advanced > Disk image location**.
+
+The tools were already installed on the development computer (except kind), so steps 1 to 3 have not been tested on a clean one. Only the package names were checked.
 
 ### Linux and macOS
 
@@ -166,14 +180,21 @@ Install the same tools from their official pages: [Docker](https://docs.docker.c
 
 ## 6. Start, use and stop the project
 
-*Planned: these scripts do not exist yet.*
+Start Docker Desktop, open PowerShell in the project folder, then:
 
 | Action | Command |
 |---|---|
-| Create the cluster and deploy everything | `./scripts/setup.sh` |
-| Delete the cluster | `./scripts/cleanup.sh` |
+| Start the shop | `docker compose up -d --build` |
+| Send traffic for one minute | `.\.venv\Scripts\python load\generate.py --rps 5 --duration 60` |
+| Read the logs | `docker compose logs` |
+| Stop and remove the shop | `docker compose down` |
 
-The URLs of the shop, Grafana, Prometheus and the validation page will be listed here once they are deployed.
+| Page | URL |
+|---|---|
+| Shop | <http://127.0.0.1:8080> |
+| Shop API documentation | <http://127.0.0.1:8080/docs> |
+
+*Planned:* `scripts/setup.sh` and `scripts/cleanup.sh` will create and delete the Kubernetes cluster. The URLs of Grafana, Prometheus and the validation page will be added once they exist.
 
 ## 7. Demo scenario
 
@@ -224,7 +245,7 @@ Three rules protect the cluster and keep the evaluation fair:
 
 ## 9. Measured results
 
-**There are no results yet.** Only values measured on this project will appear here.
+**There are no AIOps results yet.** Only values measured on this project will appear here. The checks made on the shop itself are in [docs/phase-1.md](docs/phase-1.md). The final evaluation will answer these questions:
 
 | Question | Measures |
 |---|---|
@@ -243,6 +264,7 @@ Three rules protect the cluster and keep the evaluation fair:
 |---|---|
 | `docker info` shows a connection error | Start Docker Desktop and wait until it is ready |
 | `kind` is not recognized after installation | Open a new terminal so that the updated PATH is loaded |
+| Port 8080 is already used | In `docker-compose.yml`, change `127.0.0.1:8080:8000` to another port, such as `127.0.0.1:8090:8000`, and add `--url http://127.0.0.1:8090` to the load generator command |
 | The computer becomes slow | Close heavy applications and stop containers you do not need; `docker ps` lists them |
 | The disk is full | Run `docker system df` to see what Docker uses, and check what an image is for before deleting it |
 
@@ -253,6 +275,7 @@ Problems found while building the project will be added here.
 - The shop is small and its traffic is simulated, so results may not apply to a real production system.
 - The cluster runs on one computer, so failures of a whole machine are not studied.
 - Only three types of failure are planned.
+- Orders are kept in memory and are lost when the `orders` service restarts.
 - An LLM can give a wrong answer with high confidence, which is why an engineer validates every diagnosis.
 - With a hosted LLM, the metrics and logs read by the agent are sent to the provider.
 
