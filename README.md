@@ -2,8 +2,6 @@
 
 KubeShop is a small online shop running on a local Kubernetes cluster, with an AIOps system that watches it. When something breaks, the system detects the incident, groups the related alerts, and asks an AI agent for the probable cause and a suggested fix. An engineer then accepts or corrects the diagnosis.
 
-This is a final-year engineering project (PFE).
-
 > **Project status: phase 1 of 8 is finished.** The shop works in Docker containers. Kubernetes, monitoring and the AI parts do not exist yet: they are marked *Planned*, and will be replaced with tested instructions as each phase is finished.
 
 | Phase | Content | Status |
